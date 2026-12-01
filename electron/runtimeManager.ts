@@ -271,6 +271,13 @@ function buildSdkEnv(sdkRoot: string, javaHome: string | null): NodeJS.ProcessEn
   return env;
 }
 
+function quoteBatchArg(arg: string): string {
+  if (/[\s;,"^&|<>()]/.test(arg)) {
+    return `"${arg.replace(/"/g, '\\"')}"`;
+  }
+  return arg;
+}
+
 function runCommandWithInput(
   cmd: string,
   args: string[],
@@ -279,9 +286,16 @@ function runCommandWithInput(
   onOutput: (line: string) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const proc = spawn(cmd, args, {
+    const isBat = cmd.toLowerCase().endsWith('.bat');
+    const spawnCmd = isBat ? 'cmd.exe' : cmd;
+    const spawnArgs = isBat
+      ? ['/d', '/s', '/c', `"${quoteBatchArg(cmd)} ${args.map(quoteBatchArg).join(' ')}"`]
+      : args;
+
+    const proc = spawn(spawnCmd, spawnArgs, {
       env,
-      shell: cmd.toLowerCase().endsWith('.bat'),
+      shell: false,
+      windowsVerbatimArguments: isBat,
       windowsHide: true,
     });
 
